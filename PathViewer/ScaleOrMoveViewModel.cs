@@ -1,8 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using System.Windows;
-
 namespace PathViewer;
 
 public partial class ScaleOrMoveViewModel : ViewModelBase
@@ -73,28 +71,25 @@ public partial class ScaleOrMoveViewModel : ViewModelBase
 
     public string WidthLabel =>
         IsScaleMode
-        ? "PathWidth"
-        : "X";
+        ? "Width"
+        : "Offset X";
 
     public string HeightLabel =>
         IsScaleMode
-        ? "PathHeight"
-        : "Y";
+        ? "Height"
+        : "Offset Y";
+
+    public string ActionLabel => IsScaleMode ? "Resize" : "Move";
+
+    [ObservableProperty]
+    private string? _validationMessage;
 
     [RelayCommand]
     public void Ok()
     {
-        if (IsScaleMode && (Width <= 0 || Height <= 0))
+        if (IsScaleMode && (!double.IsFinite(Width) || !double.IsFinite(Height) || Width <= 0 || Height <= 0))
         {
-            if (MessageBoxResult.Cancel == MessageBox.Show(
-                "Your height and width must be greater than zero." + _eol + _eol
-                + "Press [OK] to edit values or [Cancel] to cancel the operation.",
-                "Invalid Parameters",
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Exclamation))
-            {
-                OnClose(true);
-            }
+            ValidationMessage = "Width and height must be finite and greater than zero.";
             return;
         }
         OnClose();

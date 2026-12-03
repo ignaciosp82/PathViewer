@@ -11,6 +11,8 @@ namespace PathViewer;
 
 public partial class AddOrEditViewModel : ViewModelBase
 {
+    public string ActionLabel { get; init; } = "Apply";
+
     public AddOrEditViewModel()
     {
         // Hook up change notifications.
