@@ -9,6 +9,19 @@ namespace PathViewer.Tests;
 [TestFixture, Apartment(ApartmentState.STA), SetCulture("en-US")]
 public class EditorTests
 {
+    [TestCase("M0,0 L20,0 l0,10", 2, 20, 0, 0, 10)]
+    [TestCase("M0,0 L20,0 l0,10 Z", 3, 0, 0, 20, 10)]
+    [TestCase("M0,0 L20,0 M40,40 L50,55", 3, 40, 40, 10, 15)]
+    [TestCase("M0,0 L20,0 M40,40", 2, 37, 37, 6, 6)]
+    public void SelectionHighlightsOnlyItsGeometry(string data, int index, double x, double y, double width, double height)
+    {
+        using var editor = new PathViewModel { Data = data, SelectedIndex = index };
+        Assert.That(editor.SelectedGeometry?.Bounds, Is.EqualTo(new Rect(x, y, width, height)));
+        editor.DeselectCommand.Execute(null);
+        Assert.That(editor.SelectedIndex, Is.EqualTo(-1));
+        Assert.That(editor.SelectedGeometry, Is.Null);
+    }
+
     [TestCase(1)]
     [TestCase(2)]
     public void PointerUsesCanvasUnitsAndClearsOnLeave(double zoom)

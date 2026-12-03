@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using PathViewer.PathCommands;
@@ -27,6 +27,7 @@ public partial class PathViewModel : ViewModelBase
 
     private void ParseData(string data)
     {
+        _commandSpans.Clear();
         PathCommands.Clear();
         Match match = _regex.Match(data);
         while (match.Success)
@@ -34,6 +35,7 @@ public partial class PathViewModel : ViewModelBase
             try
             {
                 PathCommands.Add(PathCommand.Parse(match.Groups[0].Value));
+                _commandSpans.Add((match.Index, match.Index + match.Length));
             }
             catch (Exception ex)
             {
@@ -43,6 +45,8 @@ public partial class PathViewModel : ViewModelBase
             match = match.NextMatch();
         }
     }
+
+    private readonly List<(int Start, int End)> _commandSpans = new();
 
     private static Regex _regex = new(@"([A-Za-z])(?:\s*([+\-]?\d*\.?\d+(?:[eE][+\-]?\d+)?)(?:\s*,\s*|\s+|\b(?![,\.\s])))*");
 
@@ -120,6 +124,13 @@ public partial class PathViewModel : ViewModelBase
         PathCommands.Clear();
 
         Data = GeneratedData;
+    }
+
+    [RelayCommand(CanExecute = nameof(SomethingSelected))]
+    private void Deselect()
+    {
+        SelectedIndex = -1;
+        SelectedItem = null;
     }
 
     [RelayCommand(CanExecute = nameof(CanMoveUp))]
@@ -228,6 +239,7 @@ public partial class PathViewModel : ViewModelBase
                 finally
                 {
                     _isUpdating = false;
+                    OnPropertyChanged(nameof(SelectedGeometry));
                 }
             }
         }
@@ -241,6 +253,7 @@ public partial class PathViewModel : ViewModelBase
 
     [ObservableProperty]
     private double _zoom = 1.0;
+
 
     public List<string> ColorsList => typeof(Colors).GetProperties().Select(p => p.Name).ToList();
 
@@ -261,7 +274,28 @@ public partial class PathViewModel : ViewModelBase
     private PathCommand? _selectedItem;
 
     [ObservableProperty]
-    private int _selectedIndex;
+    [NotifyPropertyChangedFor(nameof(SelectedGeometry))]
+    [NotifyCanExecuteChangedFor(nameof(DeselectCommand))]
+    private int _selectedIndex = -1;
+
+    public Geometry? SelectedGeometry
+    {
+        get
+        {
+            if (_isUpdating || PathError is not null || SelectedIndex < 0 || SelectedIndex >= _commandSpans.Count)
+                return null;
+
+            var (start, end) = _commandSpans[SelectedIndex];
+            try
+            {
+                return SelectedPathGeometry.Create(Data[..end], Data[..start], PathCommands[SelectedIndex] is Move);
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanvasSize))]
@@ -272,7 +306,7 @@ public partial class PathViewModel : ViewModelBase
             Math.Max(ViewportSize.Height, Bounds.Height + PathMargin * 2));
 
     [ObservableProperty]
-    private double _pathMargin = 20;
+    private double _pathMargin = 56;
 
     [ObservableProperty]
     private string? _pathError;
@@ -287,10 +321,6 @@ public partial class PathViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(CanvasSize))]
     [NotifyPropertyChangedFor(nameof(Size))]
     [NotifyPropertyChangedFor(nameof(ZeroOrigin))]
-    [NotifyPropertyChangedFor(nameof(TopLabel))]
-    [NotifyPropertyChangedFor(nameof(BottomLabel))]
-    [NotifyPropertyChangedFor(nameof(LeftLabel))]
-    [NotifyPropertyChangedFor(nameof(RightLabel))]
     private Rect _bounds;
 
     [ObservableProperty]
@@ -322,9 +352,5 @@ public partial class PathViewModel : ViewModelBase
 
     public Point ZeroOrigin => new(-Bounds.X, -Bounds.Y);
 
-    public double LeftLabel => PathMargin / 2;
-    public double RightLabel => Bounds.Width + PathMargin * 1.5;
-    public double TopLabel => PathMargin / 2;
-    public double BottomLabel => Bounds.Height + PathMargin * 1.5;
     #endregion
 }

@@ -59,6 +59,9 @@
   <Window.DataContext>
     <vm:PathViewModel />
   </Window.DataContext>
+  <Window.InputBindings>
+    <KeyBinding Key="Escape" Command="{Binding DeselectCommand}" />
+  </Window.InputBindings>
   <Grid Margin="10">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -143,7 +146,19 @@
           <RowDefinition />
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock FontWeight="SemiBold" Margin="4,0,4,8">Path Commands</TextBlock>
+        <DockPanel Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" Command="{Binding DeselectCommand}"
+                  AutomationProperties.Name="Deselect" ToolTip="Deselect the current command (Esc)"
+                  MinHeight="24" Padding="6,0" Margin="4,0">
+            <Grid Width="14" Height="14">
+              <Rectangle Margin="1" RadiusX="2" RadiusY="2" StrokeDashArray="2 2"
+                         Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+              <Rectangle Width="6" Height="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            </Grid>
+          </Button>
+          <TextBlock FontWeight="SemiBold" Margin="4,0">Path Commands</TextBlock>
+        </DockPanel>
         <ListBox Grid.Row="1" Background="White" BorderThickness="0" ItemContainerStyle="{DynamicResource CommandItemTemplate}"
           ItemsSource="{Binding PathCommands}"
           SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
@@ -176,15 +191,17 @@
         PreviewMouseWheel="DrawingViewport_PreviewMouseWheel"
         Width="{Binding ViewportSize.Width, Mode=OneWayToSource}"
         Height="{Binding ViewportSize.Height, Mode=OneWayToSource}"
-        HorizontalScrollBarVisibility="Auto"
-        VerticalScrollBarVisibility="Auto">
-        <Grid Margin="0">
+        HorizontalScrollBarVisibility="Hidden"
+        VerticalScrollBarVisibility="Hidden">
+        <Grid x:Name="DrawingSurface" Background="Transparent"
+              MinWidth="{Binding ViewportWidth, ElementName=DrawingViewport}"
+              MinHeight="{Binding ViewportHeight, ElementName=DrawingViewport}"
+              MouseMove="OverlayCanvas_MouseMove" MouseLeave="OverlayCanvas_MouseLeave"
+              MouseLeftButtonDown="DrawingSurface_MouseLeftButtonDown"
+              MouseLeftButtonUp="DrawingSurface_MouseLeftButtonUp"
+              LostMouseCapture="DrawingSurface_LostMouseCapture">
           <Canvas
             x:Name="DrawingCanvas" Background="Transparent"
-            MouseMove="OverlayCanvas_MouseMove" MouseLeave="OverlayCanvas_MouseLeave"
-            MouseLeftButtonDown="DrawingCanvas_MouseLeftButtonDown"
-            MouseLeftButtonUp="DrawingCanvas_MouseLeftButtonUp"
-            LostMouseCapture="DrawingCanvas_LostMouseCapture"
             Visibility="{Binding PathError, Converter={StaticResource ValueConverter}, ConverterParameter=reverse}"
             Width="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ActualWidth}"
             Height="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ActualHeight}"
@@ -194,70 +211,35 @@
             <Canvas.LayoutTransform>
               <ScaleTransform ScaleX="{Binding Zoom}" ScaleY="{Binding Zoom}" />
             </Canvas.LayoutTransform>
-            <Line Stroke="#8A949F" StrokeDashArray="3 5"
-              Canvas.Top="{Binding PathStartY}"
-              Visibility="{Binding ShowOriginLines, Converter={StaticResource ValueConverter}}"
-              X1="0" X2="{Binding RelativeSource={RelativeSource AncestorType=Canvas},Path=ActualWidth}" />
-            <Line Stroke="#8A949F" StrokeDashArray="3 5"
-              Canvas.Left="{Binding PathStartX}"
-              Visibility="{Binding ShowOriginLines, Converter={StaticResource ValueConverter}}"
-              Y1="0" Y2="{Binding RelativeSource={RelativeSource AncestorType=Canvas},Path=ActualHeight}" />
+            <Canvas.RenderTransform>
+              <TranslateTransform x:Name="DrawingPan" />
+            </Canvas.RenderTransform>
+            <vm:DrawingGuides x:Name="CanvasGuides" Bounds="{Binding Bounds}" Zoom="{Binding Zoom}" PathMargin="{Binding PathMargin}"
+                              ShowOriginLines="{Binding ShowOriginLines}" ShowBoundingBox="{Binding ShowBoundingBox}"
+                              Width="{Binding ActualWidth, ElementName=DrawingCanvas}"
+                              Height="{Binding ActualHeight, ElementName=DrawingCanvas}"
+                              IsHitTestVisible="False" />
             <Canvas>
-              <TextBlock
-                Canvas.Left="{Binding LeftLabel}" Canvas.Top="{Binding TopLabel}"
-                Visibility="{Binding ShowBoundingBox, Converter={StaticResource ValueConverter}}">
-                <TextBlock.Text>
-                  <MultiBinding StringFormat="({0:0.##}, {1:0.##})">
-                    <Binding Path="Bounds.Left" Mode="OneWay" />
-                    <Binding Path="Bounds.Top" Mode="OneWay" />
-                  </MultiBinding>
-                </TextBlock.Text>
-              </TextBlock>
-              <TextBlock
-                Canvas.Left="{Binding RightLabel}" Canvas.Top="{Binding TopLabel}"
-                Visibility="{Binding ShowBoundingBox, Converter={StaticResource ValueConverter}}">
-                <TextBlock.Text>
-                  <MultiBinding StringFormat="({0:0.##}, {1:0.##})">
-                    <Binding Path="Bounds.Right" Mode="OneWay" />
-                    <Binding Path="Bounds.Top" Mode="OneWay" />
-                  </MultiBinding>
-                </TextBlock.Text>
-              </TextBlock>
-              <TextBlock
-                Canvas.Left="{Binding LeftLabel}" Canvas.Top="{Binding BottomLabel}"
-                Visibility="{Binding ShowBoundingBox, Converter={StaticResource ValueConverter}}">
-                <TextBlock.Text>
-                  <MultiBinding StringFormat="({0:0.##}, {1:0.##})">
-                    <Binding Path="Bounds.Left" Mode="OneWay" />
-                    <Binding Path="Bounds.Bottom" Mode="OneWay" />
-                  </MultiBinding>
-                </TextBlock.Text>
-              </TextBlock>
-              <TextBlock
-                Canvas.Left="{Binding RightLabel}" Canvas.Top="{Binding BottomLabel}"
-                Visibility="{Binding ShowBoundingBox, Converter={StaticResource ValueConverter}}">
-                <TextBlock.Text>
-                  <MultiBinding StringFormat="({0:0.##}, {1:0.##})">
-                    <Binding Path="Bounds.Right" Mode="OneWay" />
-                    <Binding Path="Bounds.Bottom" Mode="OneWay" />
-                  </MultiBinding>
-                </TextBlock.Text>
-              </TextBlock>
-              <Rectangle Stroke="#648BB9"
-                Visibility="{Binding ShowBoundingBox, Converter={StaticResource ValueConverter}}"
-                Canvas.Left="{Binding PathMargin}"
-                Canvas.Top="{Binding PathMargin}"
-                Width="{Binding Bounds.Width}"
-                Height="{Binding Bounds.Height}"
-                StrokeThickness="1" StrokeDashArray="4 4"
-                SnapsToDevicePixels="True"/>
               <Path  Canvas.Left="{Binding PathStartX}"
                 Canvas.Top="{Binding PathStartY}"
                 Stroke="{Binding StrokeColor}"
                 StrokeThickness="{Binding StrokeThickness}"
                 Fill="{Binding FillColor}"
                 Data="{Binding Data}">
+                <Path.Style>
+                  <Style TargetType="Path">
+                    <Setter Property="Opacity" Value="0.10" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding SelectedGeometry}" Value="{x:Null}">
+                        <Setter Property="Opacity" Value="1" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Path.Style>
               </Path>
+              <Path Canvas.Left="{Binding PathStartX}" Canvas.Top="{Binding PathStartY}"
+                    Data="{Binding SelectedGeometry}" Stroke="{Binding StrokeColor}"
+                    StrokeThickness="{Binding StrokeThickness}" IsHitTestVisible="False" />
             </Canvas>
           </Canvas>
         </Grid>
