@@ -55,7 +55,7 @@ public partial class PathViewModel : ViewModelBase
 
     private void AddItemAt(int location = -1)
     {
-        using AddOrEditViewModel add = new();
+        using AddOrEditViewModel add = new() { ActionLabel = location == -1 ? "Add" : "Insert" };
         if (ShowModal(
             add,
             (location == -1 ? "Insert" : "Add") + " Path Command"))
@@ -152,7 +152,7 @@ public partial class PathViewModel : ViewModelBase
     private void ScalePath()
     {
         ScaleOrMoveViewModel vm = new(PathWidth, PathHeight, true);
-        if (ShowModal(vm, "ScalePath Path"))
+        if (ShowModal(vm, "Resize Path"))
         {
             double scaleX = vm.Width / PathWidth;
             double scaleY = vm.Height / PathHeight;
@@ -168,7 +168,7 @@ public partial class PathViewModel : ViewModelBase
     private void MovePath()
     {
         ScaleOrMoveViewModel vm = new(-Origin.X, -Origin.Y, false);
-        if (ShowModal(vm, "ScalePath Path"))
+        if (ShowModal(vm, "Move Path"))
         {
             foreach (PathCommand cmd in PathCommands)
             {
@@ -195,7 +195,7 @@ public partial class PathViewModel : ViewModelBase
 
     #region View Model Properties
     private string _data =
-        "M-50,90 "
+        "M 0,90 "
         + "A90,90 0 0 0 180,90 "
         + "M30,30 "
         + "A15,15 0 0 0 60,30 "
@@ -292,6 +292,16 @@ public partial class PathViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(LeftLabel))]
     [NotifyPropertyChangedFor(nameof(RightLabel))]
     private Rect _bounds;
+
+    [ObservableProperty]
+    private string _mouseCoordinatesText = "X: N/A, Y: N/A";
+
+    public void UpdateMouseCoordinates(Point? canvasPosition)
+    {
+        MouseCoordinatesText = canvasPosition is Point point && !Bounds.IsEmpty && PathError is null
+            ? $"X: {point.X - PathStartX:0.##}, Y: {point.Y - PathStartY:0.##}"
+            : "X: N/A, Y: N/A";
+    }
 
     public double PathWidth => Bounds.Width;
 

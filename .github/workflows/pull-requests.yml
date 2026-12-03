@@ -26,3 +26,6 @@ jobs:
       run: |
         dotnet restore --nologo -v:n PathViewer.sln
         dotnet build --configuration ${{matrix.configuration}} --nologo -v:n PathViewer.sln
+
+    - name: Test editor behavior
+      run: dotnet test PathViewer.sln --configuration ${{matrix.configuration}} --no-build --filter "TestCategory!=KnownIssue"

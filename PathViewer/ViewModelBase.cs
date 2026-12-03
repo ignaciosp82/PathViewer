@@ -38,6 +38,7 @@ public class ViewModelBase : ObservableObject, IDisposable
         {
             Content = vm,
             Title = title,
+            UseLayoutRounding = true,
             SizeToContent = SizeToContent.WidthAndHeight,
             Owner = Application.Current.MainWindow,
             ResizeMode = ResizeMode.NoResize,
