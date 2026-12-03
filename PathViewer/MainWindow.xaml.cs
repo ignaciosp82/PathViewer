@@ -15,15 +15,30 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DrawingViewport.LayoutUpdated += (_, _) => UpdateGuideViewport();
+        DrawingPan.Changed += (_, _) => UpdateGuideViewport();
+    }
+
+    private void UpdateGuideViewport()
+    {
+        if (!DrawingCanvas.IsVisible || DrawingViewport.ViewportWidth <= 0 || DrawingViewport.ViewportHeight <= 0)
+            return;
+
+        Point topLeft = DrawingViewport.TranslatePoint(new Point(), DrawingCanvas);
+        Point bottomRight = DrawingViewport.TranslatePoint(
+            new Point(DrawingViewport.ViewportWidth, DrawingViewport.ViewportHeight), DrawingCanvas);
+        var visibleArea = new Rect(topLeft, bottomRight);
+        if (CanvasGuides.VisibleArea != visibleArea)
+            CanvasGuides.VisibleArea = visibleArea;
     }
 
     private void OverlayCanvas_MouseMove(object sender, MouseEventArgs e)
     {
-        if (DrawingCanvas.IsMouseCaptured)
+        if (DrawingSurface.IsMouseCaptured)
         {
             Vector displacement = e.GetPosition(DrawingViewport) - _dragStart;
-            DrawingViewport.ScrollToHorizontalOffset(_dragOffset.X - displacement.X);
-            DrawingViewport.ScrollToVerticalOffset(_dragOffset.Y - displacement.Y);
+            DrawingPan.X = _dragOffset.X + displacement.X;
+            DrawingPan.Y = _dragOffset.Y + displacement.Y;
         }
 
         if (DataContext is PathViewModel viewModel)
@@ -34,7 +49,7 @@ public partial class MainWindow : Window
 
     private void DrawingViewport_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (!DrawingCanvas.IsMouseOver || DataContext is not PathViewModel viewModel)
+        if (!DrawingSurface.IsMouseOver || !DrawingCanvas.IsVisible || DataContext is not PathViewModel viewModel)
         {
             return;
         }
@@ -48,34 +63,40 @@ public partial class MainWindow : Window
         }
 
         Point anchor = e.GetPosition(DrawingCanvas);
+        Point pointer = e.GetPosition(DrawingViewport);
         viewModel.Zoom = zoom;
-        DrawingViewport.ScrollToHorizontalOffset(DrawingViewport.HorizontalOffset + anchor.X * (zoom - previousZoom));
-        DrawingViewport.ScrollToVerticalOffset(DrawingViewport.VerticalOffset + anchor.Y * (zoom - previousZoom));
+        DrawingViewport.UpdateLayout();
+        Vector correction = pointer - DrawingCanvas.TranslatePoint(anchor, DrawingViewport);
+        DrawingPan.X += correction.X;
+        DrawingPan.Y += correction.Y;
     }
 
-    private void DrawingCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void DrawingSurface_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (!DrawingCanvas.IsVisible)
+            return;
+
         _dragStart = e.GetPosition(DrawingViewport);
-        _dragOffset = new Point(DrawingViewport.HorizontalOffset, DrawingViewport.VerticalOffset);
-        if (DrawingCanvas.CaptureMouse())
+        _dragOffset = new Point(DrawingPan.X, DrawingPan.Y);
+        if (DrawingSurface.CaptureMouse())
         {
-            DrawingCanvas.Cursor = Cursors.ScrollAll;
+            DrawingSurface.Cursor = Cursors.ScrollAll;
             e.Handled = true;
         }
     }
 
-    private void DrawingCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private void DrawingSurface_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (DrawingCanvas.IsMouseCaptured)
+        if (DrawingSurface.IsMouseCaptured)
         {
-            DrawingCanvas.ReleaseMouseCapture();
+            DrawingSurface.ReleaseMouseCapture();
             e.Handled = true;
         }
     }
 
-    private void DrawingCanvas_LostMouseCapture(object sender, MouseEventArgs e)
+    private void DrawingSurface_LostMouseCapture(object sender, MouseEventArgs e)
     {
-        DrawingCanvas.ClearValue(CursorProperty);
+        DrawingSurface.ClearValue(CursorProperty);
     }
 
     private void OverlayCanvas_MouseLeave(object sender, MouseEventArgs e)

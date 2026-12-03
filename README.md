@@ -27,6 +27,7 @@ Double-click the second command and change its endpoint to `60,0`. After you con
 | Task | How to do it |
 | --- | --- |
 | Add or insert a command | Append a command or insert one before the selected row. |
+| Locate a command | Select its row in **Path Commands** to dim the rest of the drawing. A move command marks the figure's start point. Use **Deselect** or press **Esc** to restore the full drawing. |
 | Edit a command | Double-click a row or use **Edit**. Choose the command type, enter its parameters, and review the expression in the dialog. Confirm with **OK** or cancel with **Esc**. |
 | Reorder or remove commands | Use the arrow buttons to move the selected row. Delete the selection or clear the entire path. Row actions are also available from the context menu. |
 | Move the path | Enter X and Y offsets. The default offsets move the top-left corner of the bounds to the origin. See the roadmap for the current limitation with relative commands. |
