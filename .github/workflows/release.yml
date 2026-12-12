@@ -1,0 +1,38 @@
+name: Publish Windows release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Run stable tests
+        run: dotnet test PathViewer.sln -c Release --filter "TestCategory!=KnownIssue"
+      - name: Package Windows builds
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          New-Item -ItemType Directory -Path packages | Out-Null
+          foreach ($runtime in @('win-x64', 'win-arm64')) {
+            $output = "packages/$runtime"
+            dotnet publish PathViewer/PathViewer.csproj -c Release -r $runtime --self-contained true -p:Version=$version -o $output
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Compress-Archive -Path "$output/*" -DestinationPath "packages/PathViewer-$version-$runtime.zip"
+          }
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = (Get-ChildItem packages -Filter '*.zip').FullName
+          gh release create $env:GITHUB_REF_NAME --verify-tag --title "PathViewer $($env:GITHUB_REF_NAME.TrimStart('v'))" --generate-notes @assets
