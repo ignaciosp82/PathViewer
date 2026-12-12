@@ -24,10 +24,19 @@ jobs:
           $version = $env:GITHUB_REF_NAME.TrimStart('v')
           New-Item -ItemType Directory -Path packages | Out-Null
           foreach ($runtime in @('win-x64', 'win-arm64')) {
-            $output = "packages/$runtime"
-            dotnet publish PathViewer/PathViewer.csproj -c Release -r $runtime --self-contained true -p:Version=$version -o $output
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            Compress-Archive -Path "$output/*" -DestinationPath "packages/PathViewer-$version-$runtime.zip"
+            foreach ($variant in @('standalone', 'lite')) {
+              $output = "packages/$runtime-$variant"
+              $selfContained = ($variant -eq 'standalone').ToString().ToLowerInvariant()
+              dotnet publish PathViewer/PathViewer.csproj -c Release -r $runtime --self-contained $selfContained -p:Version=$version -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=$selfContained -p:DebugType=embedded -o $output
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              if (-not (Test-Path "$output/PathViewer.exe" -PathType Leaf)) {
+                throw "PathViewer.exe is missing from $output"
+              }
+              if (Get-ChildItem $output -Recurse -File -Filter '*.dll') {
+                throw "Loose DLLs found in $output"
+              }
+              Compress-Archive -Path "$output/*" -DestinationPath "packages/PathViewer-$version-$runtime-$variant.zip"
+            }
           }
       - name: Publish GitHub release
         shell: pwsh
@@ -35,4 +44,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $assets = (Get-ChildItem packages -Filter '*.zip').FullName
-          gh release create $env:GITHUB_REF_NAME --verify-tag --title "PathViewer $($env:GITHUB_REF_NAME.TrimStart('v'))" --generate-notes @assets
+          if ($assets.Count -ne 4) { throw 'Expected four Windows packages' }
+          gh release create $env:GITHUB_REF_NAME --verify-tag --title "PathViewer $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes "Standalone includes the .NET runtime. Lite requires the .NET 9 Desktop Runtime for the corresponding architecture." @assets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Remove superseded 1.0.0 release
+        if: github.ref_name == 'v1.0.1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete v1.0.0 --yes
